@@ -1,7 +1,5 @@
 import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, PRIMARY_OUTLET, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { type IsActiveMatchOptions, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { animacionRuta } from '../core/animaciones/ruta.animacion';
 import { environment } from '../../environments/environment';
@@ -28,6 +26,7 @@ interface OpcionMenu {
   imports: [
     RouterOutlet,
     RouterLink,
+    RouterLinkActive,
     AvisosComponent,
     AvisoGrandeComponent,
     CampanaAvisosComponent,
@@ -55,8 +54,9 @@ interface OpcionMenu {
             <a
               [routerLink]="opcion.ruta"
               [attr.data-testid]="'nav' + opcion.ruta.replace('/', '-')"
-              [class.active-link]="moduloActivo() === opcion.ruta"
-              [attr.aria-current]="moduloActivo() === opcion.ruta ? 'page' : null"
+              routerLinkActive="active-link"
+              [routerLinkActiveOptions]="coincidenciaModulo"
+              ariaCurrentWhenActive="page"
               (click)="menuAbierto.set(false)"
               class="nav-link flex min-h-11 items-center justify-center rounded-lg px-3.5 text-center text-[0.95rem] font-semibold text-slate-200 transition-colors focus-visible:outline-2 focus-visible:outline-marca-300 xl:whitespace-nowrap xl:text-[0.9rem]"
             >
@@ -105,9 +105,10 @@ interface OpcionMenu {
       background-color: #ffffff;
       color: var(--color-marca-950);
       font-weight: 700;
+      box-shadow: 0 2px 5px rgb(0 0 0 / 0.2);
     }
 
-    .nav-link:focus-visible {
+    .nav-link:not(.active-link):focus-visible {
       background-color: rgb(255 255 255 / 0.12);
     }
 
@@ -121,23 +122,16 @@ interface OpcionMenu {
 })
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly avisosPlanta = inject(NotificacionesPlantaService);
   protected readonly appNombre = environment.appNombre;
   protected readonly menuAbierto = signal(false);
-  private readonly urlActual = toSignal(
-    this.router.events.pipe(
-      filter((evento) => evento instanceof NavigationEnd),
-      map((evento) => evento.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
-
-  protected readonly moduloActivo = computed(() => {
-    const segmentos = this.router.parseUrl(this.urlActual()).root.children[PRIMARY_OUTLET]?.segments;
-    return segmentos?.length ? `/${segmentos[0].path}` : null;
-  });
+  protected readonly coincidenciaModulo: IsActiveMatchOptions = {
+    paths: 'subset',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
 
   constructor() {
     this.avisosPlanta.iniciar();

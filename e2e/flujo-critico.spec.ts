@@ -288,9 +288,17 @@ test.describe('Flujo crítico de planta', () => {
 
       // Crear una fórmula por la UI: regresión del botón que quedaba
       // deshabilitado al llenar el formulario (reactividad de signals).
-      await page.goto('/formula-produccion');
+      await page.goto('/bodega');
       const menu = page.getByRole('navigation', { name: 'Módulos' });
       const formulas = menu.getByTestId('nav-formula-produccion');
+      const enlaceBodega = menu.getByTestId('nav-bodega');
+      await expect(enlaceBodega).toHaveAttribute('aria-current', 'page');
+      await formulas.click();
+      await expect(page).toHaveURL(/\/formula-produccion$/);
+      await enlaceBodega.hover();
+      await expect(formulas).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(formulas).not.toHaveCSS('box-shadow', 'none');
+      await expect(enlaceBodega).not.toHaveClass(/active-link/);
       await expect(formulas).toHaveAttribute('aria-current', 'page');
       await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
       await page.getByTestId('nueva-formula').click();
