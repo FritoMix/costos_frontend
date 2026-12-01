@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, PRIMARY_OUTLET, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { animacionRuta } from '../core/animaciones/ruta.animacion';
@@ -92,7 +92,7 @@ interface OpcionMenu {
 
       <main class="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
         <div class="contenido-ruta relative min-w-0" [@animacionRuta]="prepararRuta(salida)">
-          <router-outlet #salida="outlet" />
+          <router-outlet #salida="outlet" (activate)="sincronizarRuta()" />
         </div>
       </main>
     </div>
@@ -128,22 +128,21 @@ export class ShellComponent {
   private readonly avisosPlanta = inject(NotificacionesPlantaService);
   protected readonly appNombre = environment.appNombre;
   protected readonly menuAbierto = signal(false);
-  private readonly urlActual = signal(this.router.url);
-
-  protected readonly moduloActivo = computed(() => {
-    const segmentos = this.router.parseUrl(this.urlActual()).root.children[PRIMARY_OUTLET]?.segments;
-    return segmentos?.length ? `/${segmentos[0].path}` : null;
-  });
+  protected readonly moduloActivo = signal<string | null>(null);
 
   constructor() {
     this.router.events.pipe(
       filter((evento) => evento instanceof NavigationEnd),
       takeUntilDestroyed(),
-    ).subscribe((evento) => {
-      this.urlActual.set(evento.urlAfterRedirects);
-      this.cambio.markForCheck();
-    });
+    ).subscribe(() => this.sincronizarRuta());
+    this.sincronizarRuta();
     this.avisosPlanta.iniciar();
+  }
+
+  protected sincronizarRuta(): void {
+    const primerSegmento = location.pathname.split('/').filter(Boolean)[0];
+    this.moduloActivo.set(primerSegmento ? `/${primerSegmento}` : null);
+    this.cambio.markForCheck();
   }
 
   private readonly menu: OpcionMenu[] = [
