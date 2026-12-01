@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, PRIMARY_OUTLET, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter } from 'rxjs';
 
 import { animacionRuta } from '../core/animaciones/ruta.animacion';
 import { environment } from '../../environments/environment';
@@ -123,17 +123,12 @@ interface OpcionMenu {
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly cambio = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
   private readonly avisosPlanta = inject(NotificacionesPlantaService);
   protected readonly appNombre = environment.appNombre;
   protected readonly menuAbierto = signal(false);
-  private readonly urlActual = toSignal(
-    this.router.events.pipe(
-      filter((evento) => evento instanceof NavigationEnd),
-      map((evento) => evento.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly urlActual = signal(this.router.url);
 
   protected readonly moduloActivo = computed(() => {
     const segmentos = this.router.parseUrl(this.urlActual()).root.children[PRIMARY_OUTLET]?.segments;
@@ -141,6 +136,13 @@ export class ShellComponent {
   });
 
   constructor() {
+    this.router.events.pipe(
+      filter((evento) => evento instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe((evento) => {
+      this.urlActual.set(evento.urlAfterRedirects);
+      this.cambio.markForCheck();
+    });
     this.avisosPlanta.iniciar();
   }
 
