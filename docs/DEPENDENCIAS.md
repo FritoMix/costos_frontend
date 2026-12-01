@@ -1,23 +1,18 @@
-# Dependencias y escaneo de seguridad
+# Dependencias y verificación de seguridad
 
-El CI ejecuta dos comprobaciones:
+El conjunto efectivo está en `package-lock.json`. `package.json` declara Angular 22, TypeScript 6, Tailwind CSS 4, Node.js 24 para el proyecto y las herramientas de calidad. Consultar el resultado de CI del commit revisado para conocer el estado actual de vulnerabilidades.
+
+## Comprobaciones declaradas en CI
 
 ```bash
-npm audit --omit=dev --audit-level=high   # dependencias que llegan al navegador
-npm audit --audit-level=critical          # crítica en cualquier dependencia
+npm ci
+npm audit --omit=dev --audit-level=high
+npm audit --audit-level=critical
+npm run lint
+npm test -- --watch=false --browsers=ChromeHeadless
+npm run build
 ```
 
-Estado al cerrar Sprint 3:
+La primera auditoría examina dependencias de producción desde severidad alta; la segunda bloquea vulnerabilidades críticas de cualquier dependencia. El workflow ejecuta después Playwright contra el stack desechable y lecturas concurrentes con k6. Dependabot presenta actualizaciones para revisión.
 
-- Dependencias de producción: **0 vulnerabilidades**.
-- Dependencias de desarrollo: 6 paquetes marcados como altos, todos por la
-  cadena de `braces` (GHSA-vfj7-8cjw-p6xm / CVE-2026-93687, afecta a
-  `<=3.0.3` y no tiene parche publicado). Se usa solo en el watcher de Karma
-  durante desarrollo; no se publica en la imagen de producción ni procesa
-  patrones de usuarios. Se revisa en cada actualización de Angular/Karma.
-- `@modelcontextprotocol/sdk` y `vite` se fuerzan a versiones corregidas
-  con `overrides` en `package.json`, para no esperar a un cambio mayor de
-  Angular CLI.
-- Angular se actualizó a la última 20.3.x (parche de seguridad de router).
-
-Dependabot abre PR semanales para npm y GitHub Actions.
+`overrides` en `package.json` fija versiones de dependencias transitivas que se comprobaron con el lockfile. Revisar esas excepciones junto con cada actualización de Angular, CLI, Vite y las herramientas de prueba. No asumir que un informe de un sprint anterior describe el estado actual.
