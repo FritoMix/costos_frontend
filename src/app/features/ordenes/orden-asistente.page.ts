@@ -121,7 +121,7 @@ type ClavePaso =
             <!-- Opciones -->
             <div class="mt-7">
               @switch (pasoActual()) {
-                <!-- 0. Línea de producción (solo si hay hornos de más de una línea) -->
+                <!-- 0. Línea de producción: mostrar el catálogo, incluso si una sola línea tiene horno -->
                 @case ('linea') {
                   <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 anim-entrada">
                     @for (linea of lineas(); track linea.id) {
@@ -189,6 +189,10 @@ type ClavePaso =
                           </span>
                         }
                       </button>
+                    } @empty {
+                      <p class="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-sm text-amber-900">
+                        No hay líneas configuradas. Revisa Catálogos antes de crear una orden.
+                      </p>
                     }
                   </div>
                 }
@@ -771,7 +775,7 @@ export class OrdenAsistentePage {
   private readonly ordenPasos = computed<ClavePaso[]>(() => {
     const linea = this.lineaSeleccionada();
     const pasos: ClavePaso[] = [];
-    if (this.lineasConHorno().length > 1) pasos.push('linea');
+    if (this.lineas().length > 0) pasos.push('linea');
     pasos.push('destino', 'categoria', 'producto');
     if (linea?.pide_variedad) pasos.push('variedad');
     pasos.push('horas', 'horno', 'turno');
@@ -1040,11 +1044,6 @@ export class OrdenAsistentePage {
         this.productos.set(productos);
         this.lineas.set(lineas);
         this.variedades.set(variedades);
-        // Con una sola línea con hornos (hoy, la papa), se elige sola.
-        const conHorno = this.lineasConHorno();
-        if (conHorno.length === 1) {
-          this.fijarLinea(conHorno[0]);
-        }
         this.estadoGuardado = this.estadoFormulario();
         this.cargando.set(false);
         medicion.terminar('ok');
