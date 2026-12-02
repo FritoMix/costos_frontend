@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { type IsActiveMatchOptions, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 
 import { animacionRuta } from '../core/animaciones/ruta.animacion';
 import { environment } from '../../environments/environment';
@@ -26,7 +28,6 @@ interface OpcionMenu {
   imports: [
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     AvisosComponent,
     AvisoGrandeComponent,
     CampanaAvisosComponent,
@@ -54,9 +55,8 @@ interface OpcionMenu {
             <a
               [routerLink]="opcion.ruta"
               [attr.data-testid]="'nav' + opcion.ruta.replace('/', '-')"
-              routerLinkActive="active-link"
-              [routerLinkActiveOptions]="coincidenciaModulo"
-              ariaCurrentWhenActive="page"
+              [class.active-link]="moduloActivo() === opcion.ruta"
+              [attr.aria-current]="moduloActivo() === opcion.ruta ? 'page' : null"
               (click)="menuAbierto.set(false)"
               class="nav-link flex min-h-11 items-center justify-center rounded-lg px-3.5 text-center text-[0.95rem] font-semibold text-slate-200 transition-colors focus-visible:outline-2 focus-visible:outline-marca-300 xl:whitespace-nowrap xl:text-[0.9rem]"
             >
@@ -92,7 +92,7 @@ interface OpcionMenu {
 
       <main class="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
         <div class="contenido-ruta relative min-w-0" [@animacionRuta]="prepararRuta(salida)">
-          <router-outlet #salida="outlet" />
+          <router-outlet #salida="outlet" (activate)="sincronizarRuta()" />
         </div>
       </main>
     </div>
@@ -122,19 +122,27 @@ interface OpcionMenu {
 })
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly cambio = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
   private readonly avisosPlanta = inject(NotificacionesPlantaService);
   protected readonly appNombre = environment.appNombre;
   protected readonly menuAbierto = signal(false);
-  protected readonly coincidenciaModulo: IsActiveMatchOptions = {
-    paths: 'subset',
-    queryParams: 'ignored',
-    matrixParams: 'ignored',
-    fragment: 'ignored',
-  };
+  protected readonly moduloActivo = signal<string | null>(null);
 
   constructor() {
+    this.router.events.pipe(
+      filter((evento) => evento instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.sincronizarRuta());
+    this.sincronizarRuta();
     this.avisosPlanta.iniciar();
+  }
+
+  protected sincronizarRuta(): void {
+    const primerSegmento = location.pathname.split('/').filter(Boolean)[0];
+    this.moduloActivo.set(primerSegmento ? `/${primerSegmento}` : null);
+    this.cambio.markForCheck();
   }
 
   private readonly menu: OpcionMenu[] = [

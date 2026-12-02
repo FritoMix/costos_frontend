@@ -295,6 +295,8 @@ test.describe('Flujo crítico de planta', () => {
       await expect(enlaceBodega).toHaveAttribute('aria-current', 'page');
       await formulas.click();
       await expect(page).toHaveURL(/\/formula-produccion$/);
+      await expect(page.getByRole('heading', { name: 'Fórmula de producción' })).toBeVisible();
+      await expect(formulas).toHaveClass(/active-link/);
       await enlaceBodega.hover();
       await expect(formulas).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       await expect(formulas).not.toHaveCSS('box-shadow', 'none');
