@@ -219,6 +219,11 @@ test.describe('Flujo crítico de planta', () => {
 
     await test.step('crear una orden con el asistente', async () => {
       await page.goto('/ordenes/nueva');
+      // En instalaciones con catálogo de líneas, la elección siempre se muestra,
+      // aunque solo una línea tenga hornos activos.
+      if (await page.getByTestId('paso-linea').isVisible()) {
+        await page.getByTestId('opcion-linea-papa').click();
+      }
       await esperarPaso(page, 'destino');
       await page.getByTestId('opcion-destino-nacional').click();
 
