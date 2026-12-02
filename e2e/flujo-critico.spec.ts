@@ -69,6 +69,12 @@ async function esperarPaso(page: Page, paso: string): Promise<void> {
   await expect(page.getByTestId(`paso-${paso}`)).toBeVisible();
 }
 
+async function seleccionarLineaPapa(page: Page): Promise<void> {
+  await esperarPaso(page, 'linea');
+  await page.getByTestId('opcion-linea-papa').click();
+  await esperarPaso(page, 'destino');
+}
+
 async function continuar(page: Page, testId: string): Promise<void> {
   const boton = page.getByTestId(testId);
   await expect(boton).toBeEnabled();
@@ -219,12 +225,7 @@ test.describe('Flujo crítico de planta', () => {
 
     await test.step('crear una orden con el asistente', async () => {
       await page.goto('/ordenes/nueva');
-      // En instalaciones con catálogo de líneas, la elección siempre se muestra,
-      // aunque solo una línea tenga hornos activos.
-      if (await page.getByTestId('paso-linea').isVisible()) {
-        await page.getByTestId('opcion-linea-papa').click();
-      }
-      await esperarPaso(page, 'destino');
+      await seleccionarLineaPapa(page);
       await page.getByTestId('opcion-destino-nacional').click();
 
       await esperarPaso(page, 'categoria');
@@ -575,6 +576,7 @@ test('protege datos de usuario al cancelar una salida sin guardar', async ({ pag
 test('protege selecciones del asistente de órdenes', async ({ page }) => {
   await iniciarSesion(page);
   await page.goto('/ordenes/nueva');
+  await seleccionarLineaPapa(page);
   await page.getByTestId('opcion-destino-exportacion').click();
   await esperarPaso(page, 'categoria');
   page.once('dialog', (dialog) => dialog.dismiss());
