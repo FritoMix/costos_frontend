@@ -1,17 +1,17 @@
 import { DecimalPipe } from '@angular/common';
-import type { OnInit} from '@angular/core';
+import type { OnInit } from '@angular/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import type { TipoAceite, TipoAceiteGuardar } from '../../core/modelos/catalogos.model';
+import type { CategoriaCatalogo, TipoAceite, TipoAceiteGuardar } from '../../core/modelos/catalogos.model';
 import { CatalogosService } from '../../core/servicios/catalogos.service';
 import { NotificacionesService } from '../../core/servicios/notificaciones.service';
 import { BotonComponent } from '../../ui/boton.component';
 import { CargandoComponent } from '../../ui/cargando.component';
 
 /**
- * Tipos de aceite de fritura (V18): densidad fija y proveedor.
+ * Tipos de aceite de fritura (V18): densidad fija, proveedor y categorías donde aplica.
  * La densidad del catálogo solo se usa en un horno sin muestras de densidad.
  */
 @Component({
@@ -30,8 +30,8 @@ import { CargandoComponent } from '../../ui/cargando.component';
           Tipos de Aceite
         </h1>
         <p class="mt-1 text-sm font-medium text-slate-500">
-          Aceites de fritura con su densidad (kg/L) y proveedor. Si un horno no tiene muestras de
-          densidad, se usa la del aceite que tenga asignado.
+          Aceites de fritura con su densidad (kg/L), proveedor y categorías donde aplica. Si un
+          horno no tiene muestras de densidad, se usa la del aceite que tenga asignado.
         </p>
       </header>
 
@@ -72,6 +72,46 @@ import { CargandoComponent } from '../../ui/cargando.component';
           >
           <input id="aceite-proveedor" class="campo" formControlName="proveedor" />
         </div>
+
+        <div class="sm:col-span-4">
+          <span class="mb-1 block text-xs font-bold text-slate-700">Categorías donde aplica</span>
+          <p class="mb-2 text-xs font-medium text-slate-500">
+            Marca las categorías que usan este aceite. Si no marcas ninguna, no restringe.
+          </p>
+          <div class="flex flex-wrap gap-2" data-testid="categorias-aceite">
+            @for (cat of categorias(); track cat.id) {
+              <button
+                type="button"
+                data-testid="categoria-aceite"
+                (click)="alternarCategoria(cat.id)"
+                [attr.aria-pressed]="categoriasElegidas().has(cat.id)"
+                class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all"
+                [class]="
+                  categoriasElegidas().has(cat.id)
+                    ? 'border-marca-600 bg-marca-600 text-white shadow-sm'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                "
+              >
+                @if (categoriasElegidas().has(cat.id)) {
+                  <svg
+                    class="h-3.5 w-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    aria-hidden="true"
+                  >
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                }
+                {{ cat.nombre }}
+              </button>
+            } @empty {
+              <span class="text-xs text-slate-400">No hay categorías activas.</span>
+            }
+          </div>
+        </div>
+
         <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <input type="checkbox" formControlName="activo" /> Activo
         </label>
@@ -119,6 +159,13 @@ import { CargandoComponent } from '../../ui/cargando.component';
                       · {{ aceite.proveedor }}
                     }
                   </p>
+                  <p class="mt-1 text-xs text-slate-500">
+                    @if (nombresCategorias(aceite); as nombres) {
+                      <span class="font-semibold text-slate-600">Categorías:</span> {{ nombres }}
+                    } @else {
+                      <span class="italic">Sin restricción de categoría</span>
+                    }
+                  </p>
                 </div>
                 <div class="flex gap-2">
                   <app-boton variante="secundario" (click)="editar(aceite)">Editar</app-boton>
@@ -141,6 +188,8 @@ export class AceitesPage implements OnInit {
   protected readonly enviando = signal(false);
   protected readonly aceites = signal<TipoAceite[]>([]);
   protected readonly editando = signal<TipoAceite | null>(null);
+  protected readonly categorias = signal<CategoriaCatalogo[]>([]);
+  protected readonly categoriasElegidas = signal<Set<number>>(new Set());
 
   protected readonly formulario = this.fb.group({
     nombre: this.fb.nonNullable.control('', Validators.required),
@@ -154,6 +203,9 @@ export class AceitesPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.catalogos.listarCategorias(false, true).subscribe({
+      next: (categorias) => this.categorias.set(categorias),
+    });
     this.cargar();
   }
 
@@ -168,8 +220,30 @@ export class AceitesPage implements OnInit {
     });
   }
 
+  protected alternarCategoria(id: number): void {
+    this.categoriasElegidas.update((actual) => {
+      const nuevo = new Set(actual);
+      if (nuevo.has(id)) {
+        nuevo.delete(id);
+      } else {
+        nuevo.add(id);
+      }
+      return nuevo;
+    });
+  }
+
+  protected nombresCategorias(aceite: TipoAceite): string | null {
+    const ids = aceite.categoria_ids ?? [];
+    if (!ids.length) return null;
+    const nombres = this.categorias()
+      .filter((c) => ids.includes(c.id))
+      .map((c) => c.nombre);
+    return nombres.length ? nombres.join(', ') : ids.join(', ');
+  }
+
   protected editar(aceite: TipoAceite): void {
     this.editando.set(aceite);
+    this.categoriasElegidas.set(new Set(aceite.categoria_ids ?? []));
     this.formulario.setValue({
       nombre: aceite.nombre,
       densidad_kg_por_litro: Number(aceite.densidad_kg_por_litro),
@@ -180,6 +254,7 @@ export class AceitesPage implements OnInit {
 
   protected cancelar(): void {
     this.editando.set(null);
+    this.categoriasElegidas.set(new Set());
     this.formulario.reset({
       nombre: '',
       densidad_kg_por_litro: null,
@@ -199,6 +274,7 @@ export class AceitesPage implements OnInit {
       densidad_kg_por_litro: Number(valores.densidad_kg_por_litro),
       proveedor: valores.proveedor?.trim() || null,
       activo: valores.activo,
+      categoria_ids: [...this.categoriasElegidas()],
     };
     const actual = this.editando();
     this.enviando.set(true);
