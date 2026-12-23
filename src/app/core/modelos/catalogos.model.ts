@@ -41,6 +41,8 @@ export interface TipoAceite {
   densidad_kg_por_litro: number;
   proveedor: string | null;
   activo: boolean;
+  /** Categorías donde aplica. Vacío: no restringe (compatibilidad). */
+  categoria_ids?: number[];
 }
 
 export interface TipoAceiteGuardar {
@@ -48,6 +50,8 @@ export interface TipoAceiteGuardar {
   densidad_kg_por_litro: number;
   proveedor: string | null;
   activo: boolean;
+  /** Sin enviarlo, se conservan las categorías actuales. */
+  categoria_ids?: number[];
 }
 
 /** Línea de producción (V21): papa, plátano, pellet, extruido, trocillo, nachos. */
