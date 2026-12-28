@@ -37,10 +37,24 @@ export class ManejadorErrores implements ErrorHandler {
   private readonly documento = inject(DOCUMENT);
 
   handleError(error: unknown): void {
-    if (this.esChunkObsoleto(error) && this.puedeRecargar()) {
-      this.marcarRecarga();
-      this.documento.defaultView?.location.reload();
-      return;
+    const chunkObsoleto = this.esChunkObsoleto(error);
+    if (chunkObsoleto) {
+      // Señal estructurada para el recogedor de consola / Sentry del navegador.
+      // `recarga: false` indica fallo persistente, no un despliegue normal.
+      const puedeRecargar = this.puedeRecargar();
+      console.warn(
+        JSON.stringify({
+          evento: 'chunk_obsoleto',
+          origen: 'frontend',
+          recarga: puedeRecargar,
+          hora: new Date().toISOString(),
+        }),
+      );
+      if (puedeRecargar) {
+        this.marcarRecarga();
+        this.documento.defaultView?.location.reload();
+        return;
+      }
     }
     // El resto de errores no se silencian: quedan en consola como siempre.
     console.error(error);
