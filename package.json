@@ -12,6 +12,7 @@
     "test:e2e:install": "playwright install",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "types:openapi": "npx openapi-typescript http://localhost:8000/openapi.json -o src/core/modelos/openapi.gen.ts",
     "format": "prettier --write \"src/**/*.{ts,html,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,html,css,json}\""
   },
