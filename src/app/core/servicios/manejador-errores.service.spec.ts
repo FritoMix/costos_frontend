@@ -25,6 +25,7 @@ describe('ManejadorErrores', () => {
   let almacen: AlmacenFalso;
   let manejador: ManejadorErrores;
   let consola: jasmine.Spy;
+  let aviso: jasmine.Spy;
 
   beforeEach(() => {
     recarga = jasmine.createSpy('reload');
@@ -41,15 +42,20 @@ describe('ManejadorErrores', () => {
     });
     manejador = TestBed.inject(ManejadorErrores);
     consola = spyOn(console, 'error');
+    aviso = spyOn(console, 'warn');
   });
 
-  it('recarga una vez cuando un despliegue dejó un chunk obsoleto', () => {
+  it('recarga una vez y emite la señal de observabilidad cuando un despliegue dejó un chunk obsoleto', () => {
     manejador.handleError(
       new Error('Failed to fetch dynamically imported module: /chunk-VIEJO.js'),
     );
 
     expect(recarga).toHaveBeenCalledTimes(1);
     expect(almacen.getItem(CLAVE)).toBeTruthy();
+    expect(aviso).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(aviso.calls.mostRecent().args[0] as string)).toEqual(
+      jasmine.objectContaining({ evento: 'chunk_obsoleto', origen: 'frontend', recarga: true }),
+    );
   });
 
   it('reconoce también el error clásico de ChunkLoadError', () => {
@@ -58,11 +64,15 @@ describe('ManejadorErrores', () => {
     expect(recarga).toHaveBeenCalledTimes(1);
   });
 
-  it('no entra en bucle si el fallo se repite enseguida', () => {
+  it('no entra en bucle si el fallo se repite enseguida y marca recarga=false', () => {
     manejador.handleError(new Error('Loading chunk 5 failed.'));
     manejador.handleError(new Error('Loading chunk 5 failed.'));
 
     expect(recarga).toHaveBeenCalledTimes(1);
+    expect(aviso).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(aviso.calls.mostRecent().args[0] as string)).toEqual(
+      jasmine.objectContaining({ evento: 'chunk_obsoleto', recarga: false }),
+    );
   });
 
   it('vuelve a permitir la recarga después de la ventana anti-bucle', () => {
