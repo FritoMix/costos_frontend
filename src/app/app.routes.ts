@@ -290,6 +290,12 @@ export const rutas: Routes = [
             loadComponent: () => import('./features/catalogos/aceites.page').then((m) => m.AceitesPage),
           },
           {
+            path: 'materias-primas',
+            title: 'Materia prima por categoría - DATACONTROL',
+            loadComponent: () =>
+              import('./features/catalogos/materias-primas.page').then((m) => m.MateriasPrimasPage),
+          },
+          {
             path: 'densidad-aceite',
             title: 'Densidad del aceite - DATACONTROL',
             loadComponent: () =>

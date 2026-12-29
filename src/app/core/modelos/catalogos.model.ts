@@ -16,6 +16,8 @@ export interface CatalogoGuardar {
 /** Categoría con sus sabores permitidos (vacío: acepta todos los activos). */
 export interface CategoriaCatalogo extends ItemCatalogo {
   sabor_ids?: number[];
+  /** Materias primas asociadas (V36). Vacío: no restringe. */
+  materia_prima_ids?: number[];
 }
 
 export interface Turno {
@@ -49,6 +51,22 @@ export interface TipoAceiteGuardar {
   nombre: string;
   densidad_kg_por_litro: number;
   proveedor: string | null;
+  activo: boolean;
+  /** Sin enviarlo, se conservan las categorías actuales. */
+  categoria_ids?: number[];
+}
+
+/** Materia prima asociada a una o más categorías (V36). */
+export interface MateriaPrima {
+  id: number;
+  nombre: string;
+  activo: boolean;
+  /** Categorías que usan esta materia prima. */
+  categoria_ids?: number[];
+}
+
+export interface MateriaPrimaGuardar {
+  nombre: string;
   activo: boolean;
   /** Sin enviarlo, se conservan las categorías actuales. */
   categoria_ids?: number[];
