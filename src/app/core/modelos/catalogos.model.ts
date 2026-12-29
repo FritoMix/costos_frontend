@@ -59,6 +59,7 @@ export interface TipoAceiteGuardar {
 /** Materia prima asociada a una o más categorías (V36). */
 export interface MateriaPrima {
   id: number;
+  codigo: string | null;
   nombre: string;
   activo: boolean;
   /** Categorías que usan esta materia prima. */
@@ -66,6 +67,7 @@ export interface MateriaPrima {
 }
 
 export interface MateriaPrimaGuardar {
+  codigo: string | null;
   nombre: string;
   activo: boolean;
   /** Sin enviarlo, se conservan las categorías actuales. */
