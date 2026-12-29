@@ -43,7 +43,7 @@ import { IconoComponent } from '../../ui/icono.component';
       </header>
 
       <!-- ===== 1. Asignar materia prima a una categoría ===== -->
-      <section class="mt-8">
+      <div class="mt-8">
         <div class="rounded-2xl border border-slate-200 bg-white shadow-sm p-6 sm:p-8">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
@@ -152,10 +152,10 @@ import { IconoComponent } from '../../ui/icono.component';
             </div>
           }
         </div>
-      </section>
+      </div>
 
       <!-- ===== 2. CRUD de materias primas ===== -->
-      <section class="mt-8">
+      <div class="mt-8">
         <div class="rounded-2xl border border-slate-200 bg-white shadow-sm p-6 sm:p-8">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
@@ -307,7 +307,7 @@ import { IconoComponent } from '../../ui/icono.component';
               </ul>
             }
           </div>
-        </section>
+        </div>
       </div>
   `,
 })
