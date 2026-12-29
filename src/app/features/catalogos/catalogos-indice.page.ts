@@ -92,6 +92,12 @@ export class CatalogosIndicePage {
       descripcion: 'Aceites de fritura con su densidad (kg/L) y proveedor, asignables a cada horno.',
     },
     {
+      ruta: '/catalogos/materias-primas',
+      titulo: 'Materia Prima por Categoría',
+      icono: 'hoja' as NombreIcono,
+      descripcion: 'Materia prima que se produce en cada categoría, editable y usada en la orden.',
+    },
+    {
       ruta: '/catalogos/densidad-aceite',
       titulo: 'Densidad del Aceite',
       icono: 'barril' as NombreIcono,

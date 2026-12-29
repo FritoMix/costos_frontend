@@ -8,9 +8,10 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import type {
+  CategoriaCatalogo,
   Horno,
-  ItemCatalogo,
   Linea,
+  MateriaPrima,
   Producto,
   Turno,
   Variedad,
@@ -244,6 +245,12 @@ type ClavePaso =
                         </span>
                         <span class="min-w-0 flex-1 text-left">
                           <span class="block truncate font-bold text-slate-900">{{ categoria.nombre }}</span>
+                          @if (nombreMateriaPrimaParaCategoria(categoria.id); as mp) {
+                            <span
+                              class="block text-[0.7rem] font-semibold text-marca-600 uppercase tracking-wider"
+                              >Materia prima: {{ mp }}</span
+                            >
+                          }
                         </span>
                         <span [innerHTML]="radio(categoriaId() === categoria.id)"></span>
                       </button>
@@ -596,6 +603,12 @@ type ClavePaso =
                         <dt class="shrink-0 text-sm font-semibold text-slate-500">Categoría</dt>
                         <dd class="truncate text-right text-sm font-extrabold text-slate-900">{{ nombreCategoria() }}</dd>
                       </div>
+                      @if (nombreMateriaPrimaCategoria(); as mp) {
+                        <div class="flex items-center justify-between gap-4 px-5 py-3">
+                          <dt class="shrink-0 text-sm font-semibold text-slate-500">Materia prima</dt>
+                          <dd class="truncate text-right text-sm font-extrabold text-slate-900">{{ mp }}</dd>
+                        </div>
+                      }
                       <div class="flex items-center justify-between gap-4 px-5 py-3">
                         <dt class="shrink-0 text-sm font-semibold text-slate-500">Producto</dt>
                         <dd class="truncate text-right text-sm font-extrabold text-slate-900">{{ nombreProducto() }}</dd>
@@ -711,7 +724,8 @@ export class OrdenAsistentePage {
 
   // Catálogos (todos vienen de la base de datos).
   protected readonly turnos = signal<Turno[]>([]);
-  protected readonly categorias = signal<ItemCatalogo[]>([]);
+  protected readonly categorias = signal<CategoriaCatalogo[]>([]);
+  protected readonly materiasPrimas = signal<MateriaPrima[]>([]);
   protected readonly hornos = signal<Horno[]>([]);
   protected readonly productos = signal<Producto[]>([]);
   protected readonly lineas = signal<Linea[]>([]);
@@ -900,6 +914,25 @@ export class OrdenAsistentePage {
   protected readonly nombreCategoria = computed(
     () => this.categorias().find((c) => c.id === this.categoriaId())?.nombre ?? '—',
   );
+  /** Materia prima asociada a la categoría seleccionada (si la hay). */
+  protected readonly nombreMateriaPrimaCategoria = computed(() => {
+    const categoria = this.categorias().find((c) => c.id === this.categoriaId());
+    const ids = categoria?.materia_prima_ids ?? [];
+    if (!ids.length) return null;
+    const primera = ids[0];
+    const mp = this.materiasPrimas().find((m) => m.id === primera);
+    return mp ? mp.nombre : `(${primera})`;
+  });
+
+  /** Nombre de la materia prima asociada a una categoría dada (para el paso de categoría). */
+  protected nombreMateriaPrimaParaCategoria(categoriaId: number): string | null {
+    const categoria = this.categorias().find((c) => c.id === categoriaId);
+    const ids = categoria?.materia_prima_ids ?? [];
+    if (!ids.length) return null;
+    const primera = ids[0];
+    const mp = this.materiasPrimas().find((m) => m.id === primera);
+    return mp ? mp.nombre : `(${primera})`;
+  }
   protected readonly nombreProducto = computed(
     () => this.productos().find((p) => p.id === this.productoId())?.nombre_comercial ?? '—',
   );
@@ -1031,15 +1064,26 @@ export class OrdenAsistentePage {
       categorias: this.catalogos.listarCategorias(true, false, medicion.headers),
       hornos: this.catalogos.listarHornos(true, false, medicion.headers),
       productos: this.catalogos.listarProductos(true, false, medicion.headers),
+      // Materias primas para mostrar la asociada a la categoría elegida.
+      materiasPrimas: this.catalogos.listarMateriasPrimas(true),
       // Líneas y variedades son opcionales: sin ellas el asistente es el de papa.
       lineas: this.catalogos.listarLineas(medicion.headers).pipe(catchError(() => of([] as Linea[]))),
       variedades: this.catalogos
         .listarVariedades(undefined, true, medicion.headers)
         .pipe(catchError(() => of([] as Variedad[]))),
     }).subscribe({
-      next: ({ turnos, categorias, hornos, productos, lineas, variedades }) => {
+      next: ({
+        turnos,
+        categorias,
+        hornos,
+        productos,
+        materiasPrimas,
+        lineas,
+        variedades,
+      }) => {
         this.turnos.set(turnos);
-        this.categorias.set(categorias);
+        this.categorias.set(categorias as CategoriaCatalogo[]);
+        this.materiasPrimas.set(materiasPrimas);
         this.hornos.set(hornos);
         this.productos.set(productos);
         this.lineas.set(lineas);

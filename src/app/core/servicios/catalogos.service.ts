@@ -12,6 +12,8 @@ import type {
   Linea,
   HornoCapacidadGuardar,
   HornoGuardar,
+  MateriaPrima,
+  MateriaPrimaGuardar,
   TipoAceite,
   TipoAceiteGuardar,
   Variedad,
@@ -338,6 +340,38 @@ export class CatalogosService {
 
   eliminarAceite(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/aceites/${id}`);
+  }
+
+  // --- Materias primas por categoría (V36) ---
+
+  private cacheMateriasPrimas$: Observable<MateriaPrima[]> | null = null;
+
+  listarMateriasPrimas(soloActivas = false): Observable<MateriaPrima[]> {
+    if (!soloActivas && this.cacheMateriasPrimas$) {
+      return this.cacheMateriasPrimas$;
+    }
+    const peticion = this.http
+      .get<MateriaPrima[]>(`${this.base}/materias-primas`, {
+        params: soloActivas ? { solo_activas: true } : {},
+      })
+      .pipe(shareReplay(1));
+
+    if (!soloActivas) {
+      this.cacheMateriasPrimas$ = peticion;
+    }
+    return peticion;
+  }
+
+  crearMateriaPrima(datos: MateriaPrimaGuardar): Observable<MateriaPrima> {
+    return this.http.post<MateriaPrima>(`${this.base}/materias-primas`, datos);
+  }
+
+  actualizarMateriaPrima(id: number, datos: MateriaPrimaGuardar): Observable<MateriaPrima> {
+    return this.http.put<MateriaPrima>(`${this.base}/materias-primas/${id}`, datos);
+  }
+
+  eliminarMateriaPrima(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/materias-primas/${id}`);
   }
 
   // --- Líneas de producción y variedades (V21) ---
