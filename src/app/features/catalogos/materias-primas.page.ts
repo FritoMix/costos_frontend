@@ -1,5 +1,5 @@
 import type { OnInit } from '@angular/core';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -10,11 +10,13 @@ import { BotonComponent } from '../../ui/boton.component';
 import { CargandoComponent } from '../../ui/cargando.component';
 
 /**
- * Materias primas por categoría (V36).
+ * Materia Prima por Categoría (V36/V37).
  *
- * Cada materia prima puede asignarse a varias categorías. Cuando el
- * operario elige una categoría en la orden, la app muestra la materia prima
- * asociada (si la hay) para que quede registrada con la orden.
+ * Cada materia prima puede asignarse a varias categorías. Desde esta pantalla
+ * el administrador elige una categoría y le asigna los tipos de materia prima
+ * que se usan para producirla (p. ej. categoría "Pellet" <- materia prima
+ * "Maíz granulado"). Cuando el operario elige la categoría en la orden, la
+ * app muestra la materia prima asociada.
  */
 @Component({
   selector: 'app-materias-primas',
@@ -32,132 +34,200 @@ import { CargandoComponent } from '../../ui/cargando.component';
           Materia Prima por Categoría
         </h1>
         <p class="mt-1 text-sm font-medium text-slate-500">
-          Define qué materia prima se produce en cada categoría (p. ej. «pellet»
-          → «Máiz»). El asistente de orden mostrará la materia prima asociada
-          al elegir la categoría. Sin materias primas asignadas, no restringe.
+          Asigna qué materias primas se producen en cada categoría. El
+          asistente de orden las mostrará al elegir la categoría.
         </p>
       </header>
 
-      <form
-        class="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-4"
-        [formGroup]="formulario"
-        (ngSubmit)="guardar()"
-      >
-        <div class="sm:col-span-2">
-          <label class="mb-1.5 block text-xs font-bold text-slate-700" for="mp-codigo"
-            >Código</label
-          >
-          <input
-            id="mp-codigo"
-            class="campo"
-            formControlName="codigo"
-            placeholder="Ej. PLT-01"
-          />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="mb-1.5 block text-xs font-bold text-slate-700" for="mp-nombre"
-            >Nombre</label
-          >
-          <input
-            id="mp-nombre"
-            class="campo"
-            formControlName="nombre"
-            placeholder="Ej. Máiz / Grano"
-          />
-        </div>
+      <!-- ===== 1. Asignar materias primas a una categoría ===== -->
+      <section class="mt-8">
+        <h2 class="text-lg font-bold text-marca-950 mb-4">
+          Asignar materia prima a una categoría
+        </h2>
 
-        <div class="sm:col-span-4">
-          <span class="mb-1 block text-xs font-bold text-slate-700">Categorías donde aplica</span>
-          <p class="mb-2 text-xs font-medium text-slate-500">
-            Marca las categorías que se producen con esta materia prima. Si no
-            marcas ninguna, no restringe.
-          </p>
-          <div class="flex flex-wrap gap-2" data-testid="categorias-materia-prima">
-            @for (cat of categorias(); track cat.id) {
-              <button
-                type="button"
-                data-testid="categoria-materia-prima"
-                (click)="alternarCategoria(cat.id)"
-                [attr.aria-pressed]="categoriasElegidas().has(cat.id)"
-                class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all"
-                [class]="
-                  categoriasElegidas().has(cat.id)
-                    ? 'border-marca-600 bg-marca-600 text-white shadow-sm'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                "
-              >
-                @if (categoriasElegidas().has(cat.id)) {
-                  <svg
-                    class="h-3.5 w-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="3"
-                    aria-hidden="true"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                  </svg>
-                }
-                {{ cat.nombre }}
-              </button>
-            } @empty {
-              <span class="text-xs text-slate-400">No hay categorías activas.</span>
-            }
+        <div class="grid gap-4 sm:grid-cols-4 items-end">
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-slate-700"
+              >Categoría</label
+            >
+            <select
+              class="campo w-full"
+              [formControl]="categoriaSeleccionada"
+              (change)="cargarMateriasDeCategoria()"
+            >
+              <option [value]="null">Selecciona una categoría…</option>
+              @for (cat of categorias(); track cat.id) {
+                <option [value]="cat.id">{{ cat.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div *ngIf="categoriaSeleccionada.value">
+            <label class="mb-1.5 block text-xs font-bold text-slate-700"
+              >Materia prima disponible</label
+            >
+            <select
+              class="campo w-full"
+              [formControl]="materiaPrimaSeleccionada"
+            >
+              <option [value]="null">Selecciona una materia prima…</option>
+              @for (mp of materiasPrimasDisponibles(); track mp.id) {
+                <option [value]="mp.id">{{ mp.codigo ? mp.codigo + ' - ' : '' }}{{ mp.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div *ngIf="categoriaSeleccionada.value && materiaPrimaSeleccionada.value">
+            <app-boton
+              tipo="submit"
+              form="formAsignar"
+              [cargando]="asignando()"
+              variante="marca"
+              >Agregar materia prima a la categoría</app-boton
+            >
           </div>
         </div>
 
-        <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
-          <input type="checkbox" formControlName="activo" /> Activo
-        </label>
-        <div class="flex gap-2 sm:col-span-3 sm:justify-end">
-          @if (editando()) {
-            <app-boton variante="secundario" (click)="cancelar()">Cancelar</app-boton>
-          }
-          <app-boton tipo="submit" [cargando]="enviando()">
-            {{ editando() ? 'Guardar cambios' : 'Agregar materia prima' }}
-          </app-boton>
-        </div>
-      </form>
+        <form
+          id="formAsignar"
+          [formGroup]="formAsignar"
+          (ngSubmit)="asignarMateriaPrima()"
+          class="hidden"
+        ></form>
 
-      <section class="mt-6">
-        @if (cargando()) {
-          <app-cargando texto="Cargando materias primas…" />
-        } @else if (materiasPrimas().length === 0) {
-          <p
-            class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500"
-          >
-            Aún no hay materias primas registradas.
-          </p>
-        } @else {
-          <ul class="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-            @for (mp of materiasPrimas(); track mp.id) {
-              <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <div>
-                  <p class="font-extrabold text-slate-900">
-                    @if (mp.codigo) {
-                      <span class="text-xs font-bold text-marca-600 uppercase tracking-wider mr-2">{{ mp.codigo }}</span>
-                    }
-                    {{ mp.nombre }}
-                    @if (!mp.activo) {
-                      <span class="ml-1 text-xs font-bold text-slate-400">(inactivo)</span>
-                    }
-                  </p>
-                  <p class="mt-1 text-xs text-slate-500">
-                    @if (nombresCategorias(mp); as nombres) {
-                      <span class="font-semibold text-slate-600">Categorías:</span> {{ nombres }}
-                    } @else {
-                      <span class="italic">Sin restricción de categoría</span>
-                    }
-                  </p>
-                </div>
-                <div class="flex gap-2">
-                  <app-boton variante="secundario" (click)="editar(mp)">Editar</app-boton>
-                  <app-boton variante="peligro" (click)="eliminar(mp)">Eliminar</app-boton>
-                </div>
-              </li>
+        <!-- Lista de materias primas ya asignadas a la categoría -->
+        @if (categoriaSeleccionada.value; as catId) {
+          <div class="mt-6">
+            <h3 class="text-sm font-bold text-slate-600 mb-2">
+              Materias primas de
+              <span class="text-marca-700">{{ nombreCategoriaSeleccionada() }}</span>
+            </h3>
+
+            @if (materiasAsignadas().length === 0) {
+              <p class="text-sm text-slate-500 italic">
+                Ninguna materia prima asignada todavía.
+              </p>
+            } @else {
+              <ul class="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                @for (mp of materiasAsignadas(); track mp.id) {
+                  <li class="flex items-center justify-between gap-3 px-5 py-3">
+                    <div>
+                      <p class="font-extrabold text-slate-900">
+                        @if (mp.codigo) {
+                          <span class="text-xs font-bold text-marca-600 uppercase tracking-wider mr-2">
+                            {{ mp.codigo }}
+                          </span>
+                        }
+                        {{ mp.nombre }}
+                      </p>
+                    </div>
+                    <app-boton
+                      variante="peligro"
+                      (click)="desasignarMateriaPrima(mp.id)"
+                      [cargando]="desasignando()"
+                      >Quitar</app-boton
+                    >
+                  </li>
+                }
+              </ul>
             }
-          </ul>
+          </div>
         }
+      </section>
+
+      <!-- ===== 2. CRUD de materias primas ===== -->
+      <section class="mt-12 border-t border-slate-200 pt-8">
+        <h2 class="text-lg font-bold text-marca-950 mb-4">
+          Catálogo de materias primas
+        </h2>
+        <p class="text-sm text-slate-500 mb-6">
+          Crea los tipos de materia prima antes de asignarlos a una categoría.
+        </p>
+
+        <form
+          class="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-4"
+          [formGroup]="formulario"
+          (ngSubmit)="guardarMateriaPrima()"
+        >
+          <div class="sm:col-span-2">
+            <label class="mb-1.5 block text-xs font-bold text-slate-700" for="mp-codigo"
+              >Código</label
+            >
+            <input
+              id="mp-codigo"
+              class="campo"
+              formControlName="codigo"
+              placeholder="Ej. PLT-01"
+            />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="mb-1.5 block text-xs font-bold text-slate-700" for="mp-nombre"
+              >Nombre</label
+            >
+            <input
+              id="mp-nombre"
+              class="campo"
+              formControlName="nombre"
+              placeholder="Ej. Maíz granulado"
+            />
+          </div>
+
+          <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <input type="checkbox" formControlName="activo" /> Activo
+          </label>
+          <div class="flex gap-2 sm:col-span-3 sm:justify-end">
+            @if (editandoMateriaPrima()) {
+              <app-boton variante="secundario" (click)="cancelarMateriaPrima()">Cancelar</app-boton>
+            }
+            <app-boton tipo="submit" [cargando]="guardandoMateriaPrima()">
+              {{ editandoMateriaPrima() ? 'Guardar cambios' : 'Agregar materia prima' }}
+            </app-boton>
+          </div>
+        </form>
+
+        <section class="mt-6">
+          @if (cargandoLista()) {
+            <app-cargando texto="Cargando materias primas…" />
+          } @else if (materiasPrimasLista().length === 0) {
+            <p
+              class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500"
+            >
+              Aún no hay materias primas registradas.
+            </p>
+          } @else {
+            <ul class="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+              @for (mp of materiasPrimasLista(); track mp.id) {
+                <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <div>
+                    <p class="font-extrabold text-slate-900">
+                      @if (mp.codigo) {
+                        <span class="text-xs font-bold text-marca-600 uppercase tracking-wider mr-2">
+                          {{ mp.codigo }}
+                        </span>
+                      }
+                      {{ mp.nombre }}
+                      @if (!mp.activo) {
+                        <span class="ml-1 text-xs font-bold text-slate-400">(inactivo)</span>
+                      }
+                    </p>
+                    <p class="mt-1 text-xs text-slate-500">
+                      @if (mp.categoria_ids?.length) {
+                        <span class="font-semibold text-slate-600">En categorías:</span>
+                        {{ nombresCategoriasDeMateriaPrima(mp) }}
+                      } @else {
+                        <span class="italic">Sin categoría asignada</span>
+                      }
+                    </p>
+                  </div>
+                  <div class="flex gap-2">
+                    <app-boton variante="secundario" (click)="editarMateriaPrima(mp)">Editar</app-boton>
+                    <app-boton variante="peligro" (click)="eliminarMateriaPrima(mp)">Eliminar</app-boton>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
       </section>
     </div>
   `,
@@ -167,13 +237,27 @@ export class MateriasPrimasPage implements OnInit {
   private readonly catalogos = inject(CatalogosService);
   private readonly avisos = inject(NotificacionesService);
 
-  protected readonly cargando = signal(true);
-  protected readonly enviando = signal(false);
-  protected readonly materiasPrimas = signal<MateriaPrima[]>([]);
-  protected readonly editando = signal<MateriaPrima | null>(null);
-  protected readonly categorias = signal<CategoriaCatalogo[]>([]);
-  protected readonly categoriasElegidas = signal<Set<number>>(new Set());
+  /* ---------- Estado de carga ---------- */
+  protected readonly cargandoLista = signal(true);
+  protected readonly asignando = signal(false);
+  protected readonly desasignando = signal(false);
+  protected readonly guardandoMateriaPrima = signal(false);
 
+  /* ---------- Catálogos ---------- */
+  protected readonly categorias = signal<CategoriaCatalogo[]>([]);
+  protected readonly materiasPrimasLista = signal<MateriaPrima[]>([]);
+
+  /* ---------- Selección de categoría para asignación ---------- */
+  protected readonly categoriaSeleccionada = this.fb.control<number | null>(null);
+  protected readonly materiaPrimaSeleccionada = this.fb.control<number | null>(null);
+
+  protected readonly formAsignar = this.fb.group({});
+
+  /* ---------- Materias primas asignadas a la categoría seleccionada ---------- */
+  protected readonly materiasAsignadas = signal<MateriaPrima[]>([]);
+
+  /* ---------- CRUD de materia prima ---------- */
+  protected readonly editandoMateriaPrima = signal<MateriaPrima | null>(null);
   protected readonly formulario = this.fb.group({
     codigo: this.fb.control<string | null>(null),
     nombre: this.fb.nonNullable.control('', Validators.required),
@@ -181,47 +265,97 @@ export class MateriasPrimasPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.catalogos.listarCategorias(false, true).subscribe({
-      next: (categorias) => this.categorias.set(categorias),
-    });
-    this.cargar();
+    this.cargarTodo();
   }
 
-  private cargar(): void {
-    this.cargando.set(true);
-    this.catalogos.listarMateriasPrimas().subscribe({
-      next: (materiasPrimas) => {
-        this.materiasPrimas.set(materiasPrimas);
-        this.cargando.set(false);
+  private cargarTodo(): void {
+    this.cargandoLista.set(true);
+    this.catalogos.listarCategorias(true, true).subscribe({
+      next: (categorias) => {
+        this.categorias.set(categorias as CategoriaCatalogo[]);
       },
-      error: () => this.cargando.set(false),
+    });
+    this.catalogos.listarMateriasPrimas(true).subscribe({
+      next: (materiasPrimas) => {
+        this.materiasPrimasLista.set(materiasPrimas);
+        this.cargandoLista.set(false);
+      },
+      error: () => this.cargandoLista.set(false),
     });
   }
 
-  protected alternarCategoria(id: number): void {
-    this.categoriasElegidas.update((actual) => {
-      const nuevo = new Set(actual);
-      if (nuevo.has(id)) {
-        nuevo.delete(id);
-      } else {
-        nuevo.add(id);
-      }
-      return nuevo;
+  /* ---------- Asignación ---------- */
+
+  /** Materias primas que aún NO están asignadas a la categoría seleccionada. */
+  protected readonly materiasPrimasDisponibles = computed(() => {
+    void this.categoriaSeleccionada.value;
+    const asignados = new Set(this.materiasAsignadas().map((m) => m.id));
+    return this.materiasPrimasLista().filter((mp) => mp.activo && !asignados.has(mp.id));
+  });
+
+  protected readonly nombreCategoriaSeleccionada = computed(() => {
+    return this.categorias().find((c) => c.id === this.categoriaSeleccionada.value)?.nombre ?? '';
+  });
+
+  cargarMateriasDeCategoria(): void {
+    this.materiaPrimaSeleccionada.patchValue(null);
+    const categoriaId = this.categoriaSeleccionada.value;
+    if (!categoriaId) {
+      this.materiasAsignadas.set([]);
+      return;
+    }
+    const categoria = this.categorias().find((c) => c.id === categoriaId);
+    const ids = categoria?.materia_prima_ids ?? [];
+    this.materiasAsignadas.set(
+      this.materiasPrimasLista().filter((mp) => ids.includes(mp.id)),
+    );
+  }
+
+  asignarMateriaPrima(): void {
+    const catId = this.categoriaSeleccionada.value;
+    const mpId = this.materiaPrimaSeleccionada.value;
+    if (!catId || !mpId) return;
+
+    this.asignando.set(true);
+    this.catalogos.asignarMateriaPrimaACategoria(catId, mpId).subscribe({
+      next: () => {
+        this.asignando.set(false);
+        this.materiaPrimaSeleccionada.patchValue(null);
+        this.avisos.exito('Materia prima asignada a la categoría.');
+        this.cargarMateriasDeCategoria();
+      },
+      error: () => this.asignando.set(false),
     });
   }
 
-  protected nombresCategorias(mp: MateriaPrima): string | null {
+  desasignarMateriaPrima(materiaPrimaId: number): void {
+    const catId = this.categoriaSeleccionada.value;
+    if (!catId) return;
+
+    this.desasignando.set(true);
+    this.catalogos.desasignarMateriaPrimaDeCategoria(catId, materiaPrimaId).subscribe({
+      next: () => {
+        this.desasignando.set(false);
+        this.avisos.exito('Materia prima quitada de la categoría.');
+        this.cargarMateriasDeCategoria();
+      },
+      error: () => this.desasignando.set(false),
+    });
+  }
+
+  /* ---------- CRUD de materia prima ---------- */
+
+  nombresCategoriasDeMateriaPrima(mp: MateriaPrima): string {
     const ids = mp.categoria_ids ?? [];
-    if (!ids.length) return null;
+    if (!ids.length) return '';
     const nombres = this.categorias()
       .filter((c) => ids.includes(c.id))
       .map((c) => c.nombre);
-    return nombres.length ? nombres.join(', ') : ids.join(', ');
+    return nombres.join(', ');
   }
 
-  protected editar(mp: MateriaPrima): void {
-    this.editando.set(mp);
-    this.categoriasElegidas.set(new Set(mp.categoria_ids ?? []));
+  editarMateriaPrima(mp: MateriaPrima): void {
+    this.editandoMateriaPrima.set(mp);
     this.formulario.setValue({
       codigo: mp.codigo ?? null,
       nombre: mp.nombre,
@@ -229,9 +363,8 @@ export class MateriasPrimasPage implements OnInit {
     });
   }
 
-  protected cancelar(): void {
-    this.editando.set(null);
-    this.categoriasElegidas.set(new Set());
+  cancelarMateriaPrima(): void {
+    this.editandoMateriaPrima.set(null);
     this.formulario.reset({
       codigo: null,
       nombre: '',
@@ -239,7 +372,7 @@ export class MateriasPrimasPage implements OnInit {
     });
   }
 
-  protected guardar(): void {
+  guardarMateriaPrima(): void {
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
@@ -249,29 +382,29 @@ export class MateriasPrimasPage implements OnInit {
       codigo: valores.codigo?.trim() || null,
       nombre: valores.nombre.trim(),
       activo: valores.activo,
-      categoria_ids: [...this.categoriasElegidas()],
+      categoria_ids: [],
     };
-    const actual = this.editando();
-    this.enviando.set(true);
+    const actual = this.editandoMateriaPrima();
+    this.guardandoMateriaPrima.set(true);
     const peticion = actual
       ? this.catalogos.actualizarMateriaPrima(actual.id, datos)
       : this.catalogos.crearMateriaPrima(datos);
     peticion.subscribe({
       next: () => {
-        this.enviando.set(false);
+        this.guardandoMateriaPrima.set(false);
         this.avisos.exito(actual ? 'Materia prima actualizada.' : 'Materia prima agregada.');
-        this.cancelar();
-        this.cargar();
+        this.cancelarMateriaPrima();
+        this.cargarTodo();
       },
-      error: () => this.enviando.set(false),
+      error: () => this.guardandoMateriaPrima.set(false),
     });
   }
 
-  protected eliminar(mp: MateriaPrima): void {
+  eliminarMateriaPrima(mp: MateriaPrima): void {
     this.catalogos.eliminarMateriaPrima(mp.id).subscribe({
       next: () => {
         this.avisos.exito('Materia prima eliminada.');
-        this.cargar();
+        this.cargarTodo();
       },
     });
   }
