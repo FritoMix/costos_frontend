@@ -44,6 +44,17 @@ import { CargandoComponent } from '../../ui/cargando.component';
         (ngSubmit)="guardar()"
       >
         <div class="sm:col-span-2">
+          <label class="mb-1.5 block text-xs font-bold text-slate-700" for="mp-codigo"
+            >Código</label
+          >
+          <input
+            id="mp-codigo"
+            class="campo"
+            formControlName="codigo"
+            placeholder="Ej. PLT-01"
+          />
+        </div>
+        <div class="sm:col-span-2">
           <label class="mb-1.5 block text-xs font-bold text-slate-700" for="mp-nombre"
             >Nombre</label
           >
@@ -123,6 +134,9 @@ import { CargandoComponent } from '../../ui/cargando.component';
               <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                 <div>
                   <p class="font-extrabold text-slate-900">
+                    @if (mp.codigo) {
+                      <span class="text-xs font-bold text-marca-600 uppercase tracking-wider mr-2">{{ mp.codigo }}</span>
+                    }
                     {{ mp.nombre }}
                     @if (!mp.activo) {
                       <span class="ml-1 text-xs font-bold text-slate-400">(inactivo)</span>
@@ -161,6 +175,7 @@ export class MateriasPrimasPage implements OnInit {
   protected readonly categoriasElegidas = signal<Set<number>>(new Set());
 
   protected readonly formulario = this.fb.group({
+    codigo: this.fb.control<string | null>(null),
     nombre: this.fb.nonNullable.control('', Validators.required),
     activo: this.fb.nonNullable.control(true),
   });
@@ -208,6 +223,7 @@ export class MateriasPrimasPage implements OnInit {
     this.editando.set(mp);
     this.categoriasElegidas.set(new Set(mp.categoria_ids ?? []));
     this.formulario.setValue({
+      codigo: mp.codigo ?? null,
       nombre: mp.nombre,
       activo: mp.activo,
     });
@@ -217,6 +233,7 @@ export class MateriasPrimasPage implements OnInit {
     this.editando.set(null);
     this.categoriasElegidas.set(new Set());
     this.formulario.reset({
+      codigo: null,
       nombre: '',
       activo: true,
     });
@@ -229,6 +246,7 @@ export class MateriasPrimasPage implements OnInit {
     }
     const valores = this.formulario.getRawValue();
     const datos: MateriaPrimaGuardar = {
+      codigo: valores.codigo?.trim() || null,
       nombre: valores.nombre.trim(),
       activo: valores.activo,
       categoria_ids: [...this.categoriasElegidas()],
