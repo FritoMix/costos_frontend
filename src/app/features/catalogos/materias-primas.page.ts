@@ -79,21 +79,16 @@ import { CargandoComponent } from '../../ui/cargando.component';
 
           @if (categoriaSeleccionada.value && materiaPrimaSeleccionada.value) {
             <app-boton
-              tipo="submit"
-              form="formAsignar"
+              (click)="asignarMateriaPrima()"
               [cargando]="asignando()"
               variante="primario"
               >Agregar materia prima a la categoría</app-boton
             >
           }
+          @if (asignarError()) {
+            <p class="text-xs font-semibold text-rose-600 mt-2">{{ asignarError() }}</p>
+          }
         </div>
-
-        <form
-          id="formAsignar"
-          [formGroup]="formAsignar"
-          (ngSubmit)="asignarMateriaPrima()"
-          class="hidden"
-        ></form>
 
         <!-- Lista de materias primas ya asignadas a la categoría -->
         @if (categoriaSeleccionada.value; as catId) {
@@ -242,6 +237,7 @@ export class MateriasPrimasPage implements OnInit {
   protected readonly asignando = signal(false);
   protected readonly desasignando = signal(false);
   protected readonly guardandoMateriaPrima = signal(false);
+  protected readonly asignarError = signal<string | null>(null);
 
   /* ---------- Catálogos ---------- */
   protected readonly categorias = signal<CategoriaCatalogo[]>([]);
@@ -298,6 +294,7 @@ export class MateriasPrimasPage implements OnInit {
   });
 
   cargarMateriasDeCategoria(): void {
+    this.asignarError.set(null);
     this.materiaPrimaSeleccionada.patchValue(null);
     const categoriaId = this.categoriaSeleccionada.value;
     if (!categoriaId) {
@@ -316,6 +313,7 @@ export class MateriasPrimasPage implements OnInit {
     const mpId = this.materiaPrimaSeleccionada.value;
     if (!catId || !mpId) return;
 
+    this.asignarError.set(null);
     this.asignando.set(true);
     this.catalogos.asignarMateriaPrimaACategoria(catId, mpId).subscribe({
       next: () => {
@@ -324,7 +322,14 @@ export class MateriasPrimasPage implements OnInit {
         this.avisos.exito('Materia prima asignada a la categoría.');
         this.cargarMateriasDeCategoria();
       },
-      error: () => this.asignando.set(false),
+      error: (err) => {
+        this.asignando.set(false);
+        this.asignarError.set(
+          err?.error?.detail ||
+          err?.error?.errores?.[0]?.msg ||
+          'No se pudo asignar la materia prima a la categoría. Intenta de nuevo.',
+        );
+      },
     });
   }
 
