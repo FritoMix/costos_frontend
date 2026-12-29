@@ -306,8 +306,8 @@ import { IconoComponent } from '../../ui/icono.component';
                 }
               </ul>
             }
-          }
-        </div>
+          </div>
+        </section>
       </section>
     </div>
   `,
