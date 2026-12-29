@@ -62,7 +62,7 @@ import { CargandoComponent } from '../../ui/cargando.component';
             </select>
           </div>
 
-          <div *ngIf="categoriaSeleccionada.value">
+          @if (categoriaSeleccionada.value) {
             <label class="mb-1.5 block text-xs font-bold text-slate-700"
               >Materia prima disponible</label
             >
@@ -75,17 +75,17 @@ import { CargandoComponent } from '../../ui/cargando.component';
                 <option [value]="mp.id">{{ mp.codigo ? mp.codigo + ' - ' : '' }}{{ mp.nombre }}</option>
               }
             </select>
-          </div>
+          }
 
-          <div *ngIf="categoriaSeleccionada.value && materiaPrimaSeleccionada.value">
+          @if (categoriaSeleccionada.value && materiaPrimaSeleccionada.value) {
             <app-boton
               tipo="submit"
               form="formAsignar"
               [cargando]="asignando()"
-              variante="marca"
+              variante="primario"
               >Agregar materia prima a la categoría</app-boton
             >
-          </div>
+          }
         </div>
 
         <form
