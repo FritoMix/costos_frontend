@@ -374,6 +374,27 @@ export class CatalogosService {
     return this.http.delete<void>(`${this.base}/materias-primas/${id}`);
   }
 
+  // --- Asignacion de materias primas a categorias (V36/V37) ---
+
+  asignarMateriaPrimaACategoria(
+    categoriaId: number,
+    materiaPrimaId: number,
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.base}/categorias/${categoriaId}/materias-primas/${materiaPrimaId}`,
+      {},
+    );
+  }
+
+  desasignarMateriaPrimaDeCategoria(
+    categoriaId: number,
+    materiaPrimaId: number,
+  ): Observable<void> {
+    return this.http.delete<void>(
+      `${this.base}/categorias/${categoriaId}/materias-primas/${materiaPrimaId}`,
+    );
+  }
+
   // --- Líneas de producción y variedades (V21) ---
 
   private cacheLineas$: Observable<Linea[]> | null = null;
