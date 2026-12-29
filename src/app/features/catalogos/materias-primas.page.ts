@@ -308,8 +308,7 @@ import { IconoComponent } from '../../ui/icono.component';
             }
           </div>
         </section>
-      </section>
-    </div>
+      </div>
   `,
 })
 export class MateriasPrimasPage implements OnInit {
