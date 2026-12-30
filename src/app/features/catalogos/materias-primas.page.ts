@@ -245,7 +245,7 @@ import { IconoComponent } from '../../ui/icono.component';
               </h3>
 
               <!-- Filtros -->
-              <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+              <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto items-end">
                 <div>
                   <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider"
                     >Estado</label
@@ -253,7 +253,6 @@ import { IconoComponent } from '../../ui/icono.component';
                   <select
                     class="campo w-full sm:w-32"
                     [formControl]="filtroEstado"
-                    (change)="onEstadoCambio($event)"
                   >
                     <option value="todos">Todos</option>
                     <option value="activo">Activo</option>
@@ -268,13 +267,21 @@ import { IconoComponent } from '../../ui/icono.component';
                   <select
                     class="campo w-full sm:w-48"
                     [formControl]="filtroCategoria"
-                    (change)="onCategoriaCambio($event)"
                   >
                     <option value="">Todas las categorías</option>
                     @for (cat of categorias(); track cat.id) {
                       <option [value]="cat.id">{{ cat.nombre }}</option>
                     }
                   </select>
+                </div>
+
+                <div>
+                  <app-boton
+                    (click)="aplicarFiltros()"
+                    variante="primario"
+                    class="w-full sm:w-auto"
+                    >Buscar</app-boton
+                  >
                 </div>
               </div>
             </div>
@@ -370,6 +377,12 @@ export class MateriasPrimasPage implements OnInit {
   );
   protected readonly filtroCategoria = new FormControl<string>('');
 
+  /** Valores aplicados al filtrar (se actualizan solo al hacer clic en Buscar). */
+  protected readonly filtroEstadoAplicado = signal<'todos' | 'activo' | 'inactivo'>(
+    'todos',
+  );
+  protected readonly filtroCategoriaAplicado = signal<string>('');
+
   /* ---------- Catálogos ---------- */
   protected readonly categorias = signal<CategoriaCatalogo[]>([]);
   protected readonly materiasPrimasLista = signal<MateriaPrima[]>([]);
@@ -424,26 +437,24 @@ export class MateriasPrimasPage implements OnInit {
 
   /** Materias primas filtradas por estado y categoría. */
   protected readonly materiasPrimasFiltradas = computed(() => {
-    const estado = this.filtroEstado.value;
-    const categoriaId = Number(this.filtroCategoria.value);
+    const estado = this.filtroEstadoAplicado();
+    const categoriaId = Number(this.filtroCategoriaAplicado());
     return this.materiasPrimasLista().filter((mp) => {
       const pasaEstado =
         estado === 'todos' || (estado === 'activo' && mp.activo) || (estado === 'inactivo' && !mp.activo);
       const pasaCategoria =
-        this.filtroCategoria.value === '' ||
+        this.filtroCategoriaAplicado() === '' ||
         (mp.categoria_ids ?? []).includes(categoriaId);
       return pasaEstado && pasaCategoria;
     });
   });
 
-  onEstadoCambio(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.filtroEstado.setValue(select.value as 'todos' | 'activo' | 'inactivo');
-  }
-
-  onCategoriaCambio(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.filtroCategoria.setValue(select.value);
+  /** Aplica los filtros seleccionados al hacer clic en Buscar. */
+  aplicarFiltros(): void {
+    this.filtroEstadoAplicado.set(
+      this.filtroEstado.value as 'todos' | 'activo' | 'inactivo',
+    );
+    this.filtroCategoriaAplicado.set(this.filtroCategoria.value ?? '');
   }
 
   cargarMateriasDeCategoria(): void {
