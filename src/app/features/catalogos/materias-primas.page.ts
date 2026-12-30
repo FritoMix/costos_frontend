@@ -1,6 +1,11 @@
 import type { OnInit } from '@angular/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import type { CategoriaCatalogo, MateriaPrima, MateriaPrimaGuardar } from '../../core/modelos/catalogos.model';
@@ -234,13 +239,49 @@ import { IconoComponent } from '../../ui/icono.component';
 
           <!-- Listado de todas las materias primas -->
           <div class="mt-8">
-            <h3 class="text-sm font-bold text-slate-600 uppercase tracking-wider mb-3">
-              Todas las materias primas
-            </h3>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+              <h3 class="text-sm font-bold text-slate-600 uppercase tracking-wider">
+                Todas las materias primas
+              </h3>
+
+              <!-- Filtros -->
+              <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div>
+                  <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                    >Estado</label
+                  >
+                  <select
+                    class="campo w-full sm:w-32"
+                    [formControl]="filtroEstado"
+                    (change)="onEstadoCambio($event)"
+                  >
+                    <option value="todos">Todos</option>
+                    <option value="activo">Activo</option>
+                    <option value="inactivo">Inactivo</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                    >Categoría</label
+                  >
+                  <select
+                    class="campo w-full sm:w-48"
+                    [formControl]="filtroCategoria"
+                    (change)="onCategoriaCambio($event)"
+                  >
+                    <option [value]="null">Todas las categorías</option>
+                    @for (cat of categorias(); track cat.id) {
+                      <option [value]="cat.id">{{ cat.nombre }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            </div>
 
             @if (cargandoLista()) {
               <app-cargando texto="Cargando materias primas…" />
-            } @else if (materiasPrimasLista().length === 0) {
+            } @else if (materiasPrimasFiltradas().length === 0) {
               <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
                 <p class="text-sm text-slate-500 flex flex-col items-center gap-2">
                   <app-icono [nombre]="'basura'" [tamano]="24" class="text-slate-400" />
@@ -249,7 +290,7 @@ import { IconoComponent } from '../../ui/icono.component';
               </div>
             } @else {
               <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
-                @for (mp of materiasPrimasLista(); track mp.id) {
+                @for (mp of materiasPrimasFiltradas(); track mp.id) {
                   <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap">
                     <div class="flex items-center gap-3 min-w-0">
                       <div class="flex items-center gap-1.5">
@@ -323,6 +364,12 @@ export class MateriasPrimasPage implements OnInit {
   protected readonly guardandoMateriaPrima = signal(false);
   protected readonly asignarError = signal<string | null>(null);
 
+  /* ---------- Filtros de listado ---------- */
+  protected readonly filtroEstado = new FormControl<'todos' | 'activo' | 'inactivo'>(
+    'todos',
+  );
+  protected readonly filtroCategoria = new FormControl<number | null>(null);
+
   /* ---------- Catálogos ---------- */
   protected readonly categorias = signal<CategoriaCatalogo[]>([]);
   protected readonly materiasPrimasLista = signal<MateriaPrima[]>([]);
@@ -374,6 +421,30 @@ export class MateriasPrimasPage implements OnInit {
   protected readonly nombreCategoriaSeleccionada = computed(() => {
     return this.categorias().find((c) => c.id === this.categoriaSeleccionada.value)?.nombre ?? '';
   });
+
+  /** Materias primas filtradas por estado y categoría. */
+  protected readonly materiasPrimasFiltradas = computed(() => {
+    const estado = this.filtroEstado.value;
+    const categoriaId = this.filtroCategoria.value;
+    return this.materiasPrimasLista().filter((mp) => {
+      const pasaEstado =
+        estado === 'todos' || (estado === 'activo' && mp.activo) || (estado === 'inactivo' && !mp.activo);
+      const pasaCategoria = categoriaId === null || (mp.categoria_ids ?? []).includes(categoriaId);
+      return pasaEstado && pasaCategoria;
+    });
+  });
+
+  onEstadoCambio(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.filtroEstado.setValue(select.value as 'todos' | 'activo' | 'inactivo');
+  }
+
+  onCategoriaCambio(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.filtroCategoria.setValue(
+      select.value === '' ? null : Number(select.value),
+    );
+  }
 
   cargarMateriasDeCategoria(): void {
     this.asignarError.set(null);
