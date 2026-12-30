@@ -270,7 +270,7 @@ import { IconoComponent } from '../../ui/icono.component';
                     [formControl]="filtroCategoria"
                     (change)="onCategoriaCambio($event)"
                   >
-                    <option [value]="null">Todas las categorías</option>
+                    <option value="">Todas las categorías</option>
                     @for (cat of categorias(); track cat.id) {
                       <option [value]="cat.id">{{ cat.nombre }}</option>
                     }
@@ -368,7 +368,7 @@ export class MateriasPrimasPage implements OnInit {
   protected readonly filtroEstado = new FormControl<'todos' | 'activo' | 'inactivo'>(
     'todos',
   );
-  protected readonly filtroCategoria = new FormControl<number | null>(null);
+  protected readonly filtroCategoria = new FormControl<string>('');
 
   /* ---------- Catálogos ---------- */
   protected readonly categorias = signal<CategoriaCatalogo[]>([]);
@@ -425,11 +425,13 @@ export class MateriasPrimasPage implements OnInit {
   /** Materias primas filtradas por estado y categoría. */
   protected readonly materiasPrimasFiltradas = computed(() => {
     const estado = this.filtroEstado.value;
-    const categoriaId = this.filtroCategoria.value;
+    const categoriaId = Number(this.filtroCategoria.value);
     return this.materiasPrimasLista().filter((mp) => {
       const pasaEstado =
         estado === 'todos' || (estado === 'activo' && mp.activo) || (estado === 'inactivo' && !mp.activo);
-      const pasaCategoria = categoriaId === null || (mp.categoria_ids ?? []).includes(categoriaId);
+      const pasaCategoria =
+        this.filtroCategoria.value === '' ||
+        (mp.categoria_ids ?? []).includes(categoriaId);
       return pasaEstado && pasaCategoria;
     });
   });
@@ -441,9 +443,7 @@ export class MateriasPrimasPage implements OnInit {
 
   onCategoriaCambio(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.filtroCategoria.setValue(
-      select.value === '' ? null : Number(select.value),
-    );
+    this.filtroCategoria.setValue(select.value);
   }
 
   cargarMateriasDeCategoria(): void {
