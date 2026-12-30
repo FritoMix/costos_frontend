@@ -77,30 +77,44 @@ type ClavePaso =
   ],
   template: `
     <!-- La línea se elige en tarjetas con imagen: ese paso usa más ancho -->
-    <div class="mx-auto w-full" [class]="pasoActual() === 'linea' ? 'max-w-2xl' : 'max-w-xl'">
+    <div class="mx-auto w-full" [class]="pasoActual() === 'linea' ? 'max-w-4xl' : 'max-w-xl'">
       @if (cargando()) {
         <app-cargando texto="Preparando el asistente…" />
       } @else {
-        <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl shadow-slate-300/30">
-          <!-- Cabecera: progreso + contador + salida -->
-          <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
+        <div class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-slate-300/30">
+          <!-- Cabecera: salida + progreso con porcentaje + contador -->
+          <header class="flex items-center gap-4 border-b border-slate-100 px-5 py-4 sm:px-7">
             <a
               routerLink="/ordenes"
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 active:scale-95"
               aria-label="Salir del asistente"
             >
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <svg class="size-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </a>
-            <div class="relative h-3 flex-1 overflow-hidden rounded-full bg-slate-200/90">
-              <div
-                class="h-full rounded-full bg-marca-600 transition-all duration-500 ease-out"
-                [style.width.%]="progreso()"
-              ></div>
+            <div class="flex-1">
+              <div class="relative h-2 overflow-hidden rounded-full bg-slate-200/80">
+                <div
+                  class="h-full rounded-full bg-marca-700 transition-all duration-500 ease-out"
+                  [style.width.%]="progreso()"
+                ></div>
+              </div>
+              <div class="mt-1.5 flex items-center justify-between text-[11px]">
+                <span class="font-bold text-marca-700 tabular-nums">
+                  {{ progresoRedondeado() }}% completado
+                </span>
+                <span class="font-medium text-slate-400 tabular-nums">
+                  @if (pasosRestantes() > 0) {
+                    Faltan {{ pasosRestantes() }} {{ pasosRestantes() === 1 ? 'paso' : 'pasos' }}
+                  } @else {
+                    Último paso
+                  }
+                </span>
+              </div>
             </div>
-            <span class="shrink-0 text-xs font-extrabold text-slate-400 tabular-nums">
-              {{ indicePaso() + 1 }} / {{ totalPasos() }}
+            <span class="shrink-0 text-xs font-semibold text-slate-400 tabular-nums">
+              <strong class="text-sm font-extrabold text-slate-800">{{ indicePaso() + 1 }}</strong> / {{ totalPasos() }}
             </span>
           </header>
 
@@ -108,84 +122,123 @@ type ClavePaso =
           <div class="px-5 py-8 sm:px-8" [attr.data-testid]="'paso-' + pasoActual()">
             <!-- Encabezado del paso (centrado y coherente en todos) -->
             <div class="mx-auto max-w-md text-center">
-              <span class="text-xs font-extrabold uppercase tracking-widest text-marca-500">
+              <span class="text-[11px] font-extrabold tracking-widest text-marca-700 uppercase">
                 {{ etiquetaPaso() }} · Paso {{ indicePaso() + 1 }}
               </span>
-              <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 text-balance sm:text-[26px]">
+              <h2 class="mt-1.5 text-2xl font-black tracking-tight text-slate-900 text-balance sm:text-[28px]">
                 {{ tituloPaso() }}
               </h2>
               @if (subtituloPaso()) {
-                <p class="mx-auto mt-2 max-w-sm text-sm font-medium text-slate-500">{{ subtituloPaso() }}</p>
+                <p class="mx-auto mt-1.5 max-w-sm text-sm font-medium text-slate-500">{{ subtituloPaso() }}</p>
               }
             </div>
 
             <!-- Opciones -->
             <div class="mt-7">
               @switch (pasoActual()) {
-                <!-- 0. Línea de producción: mostrar el catálogo, incluso si una sola línea tiene horno -->
+                <!-- 0. Línea de producción: tarjetas con acento de color por línea -->
                 @case ('linea') {
-                  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 anim-entrada">
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 anim-entrada">
                     @for (linea of lineas(); track linea.id) {
                       @let elegida = lineaId() === linea.id;
                       @let disponible = tieneHorno(linea.id);
+                      @let tema = temaLinea(linea.codigo);
                       <button
                         type="button"
                         [attr.data-testid]="'opcion-linea-' + linea.codigo"
                         [attr.aria-pressed]="elegida"
                         (click)="elegirLinea(linea)"
                         [disabled]="!disponible"
-                        class="relative flex flex-col rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-marca-200"
+                        class="relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border p-4 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-marca-200 sm:p-5"
                         [class]="
                           elegida
-                            ? 'border-marca-600 bg-marca-50/60 ring-1 ring-marca-600'
+                            ? tema.bordeActivo + ' bg-white ring-2 shadow-md'
                             : disponible
-                              ? 'border-slate-200 bg-white hover:border-slate-400'
-                              : 'cursor-not-allowed border-dashed border-slate-200 bg-slate-50/60'
+                              ? 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-md'
+                              : 'cursor-not-allowed border-dashed border-slate-200 bg-slate-50/70'
                         "
                       >
-                        <span class="flex items-start justify-between">
+                        <!-- Barra superior de acento -->
+                        <span
+                          class="absolute inset-x-0 top-0 h-1"
+                          [class]="disponible ? tema.barra : 'bg-slate-200'"
+                        ></span>
+
+                        <!-- Fila superior: ícono + estado + selector -->
+                        <div class="flex items-start justify-between gap-2 pt-1">
                           <span
-                            class="grid h-14 w-14 place-items-center rounded-lg border"
-                            [class]="
-                              elegida
-                                ? 'border-marca-600 bg-marca-600 text-white'
-                                : disponible
-                                  ? 'border-slate-200 bg-slate-50 text-slate-700'
-                                  : 'border-slate-200 bg-white text-slate-300'
-                            "
+                            class="grid size-12 shrink-0 place-items-center rounded-xl"
+                            [class]="disponible ? tema.icono : 'border border-slate-200 bg-white text-slate-300'"
                           >
-                            <app-ilustracion-linea [codigo]="linea.codigo" [nombre]="linea.nombre" [tamano]="34" />
+                            <app-ilustracion-linea [codigo]="linea.codigo" [nombre]="linea.nombre" [tamano]="30" />
                           </span>
-                          @if (elegida) {
-                            <span class="grid h-5 w-5 place-items-center rounded-full bg-marca-600 text-white" [innerHTML]="iconoCheck"></span>
-                          } @else if (!disponible) {
-                            <app-icono nombre="candado" [tamano]="16" class="text-slate-300" />
-                          } @else {
-                            <span class="h-5 w-5 rounded-full border-2 border-slate-300"></span>
-                          }
-                        </span>
-                        <span class="mt-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+
+                          <div class="flex items-center gap-2">
+                            @if (disponible) {
+                              <span
+                                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider uppercase"
+                                [class]="tema.badge"
+                              >
+                                <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                                Disponible
+                              </span>
+                            } @else {
+                              <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                                <app-icono nombre="candado" [tamano]="12" />
+                                Sin horno
+                              </span>
+                            }
+
+                            @if (elegida) {
+                              <span
+                                class="grid size-5 shrink-0 place-items-center rounded-full text-white"
+                                [class]="tema.barra"
+                                [innerHTML]="iconoCheck"
+                              ></span>
+                            } @else {
+                              <span class="size-5 shrink-0 rounded-full border-2 border-slate-300 bg-white"></span>
+                            }
+                          </div>
+                        </div>
+
+                        <!-- Nombre de línea -->
+                        <span class="mt-3.5 text-[10px] font-bold tracking-[0.14em] text-slate-400 uppercase">
                           Línea · {{ linea.codigo }}
                         </span>
                         <span
-                          class="mt-0.5 text-[15px] font-bold leading-snug"
+                          class="mt-0.5 text-base font-extrabold leading-snug"
                           [class]="disponible ? 'text-slate-900' : 'text-slate-400'"
                         >
                           {{ linea.nombre }}
                         </span>
+
+                        <!-- Separador -->
+                        <span class="my-3.5 block border-t border-slate-100"></span>
+
+                        <!-- Pie de tarjeta: unidad y hornos activos -->
                         @if (disponible) {
-                          <span class="mt-3 grid gap-1 border-t border-slate-200/80 pt-2.5 text-xs">
-                            <span class="flex items-baseline justify-between gap-2">
-                              <span class="text-slate-500">Unidad</span>
-                              <span class="text-right font-semibold text-slate-800">{{ textoUnidades(linea) }}</span>
-                            </span>
-                            <span class="flex items-baseline justify-between gap-2">
-                              <span class="text-slate-500">Hornos activos</span>
-                              <span class="font-mono font-semibold text-slate-800">{{ cuantosHornos(linea.id) }}</span>
-                            </span>
-                          </span>
+                          <div class="mt-auto space-y-2">
+                            <div class="flex items-center gap-2">
+                              <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                                Unidad
+                              </span>
+                              <span
+                                class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                                [class]="tema.badge"
+                              >
+                                {{ textoUnidades(linea) }}
+                              </span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                              <span class="size-2 rounded-full bg-emerald-500"></span>
+                              <span>
+                                {{ cuantosHornos(linea.id) }}
+                                {{ cuantosHornos(linea.id) === 1 ? 'horno activo' : 'hornos activos' }}
+                              </span>
+                            </div>
+                          </div>
                         } @else {
-                          <span class="mt-3 border-t border-dashed border-slate-200 pt-2.5 text-xs font-medium text-slate-400">
+                          <span class="mt-auto text-xs font-medium text-slate-400">
                             Sin horno asignado
                           </span>
                         }
@@ -663,36 +716,44 @@ type ClavePaso =
 
           <!-- Navegación (dentro del panel) -->
           <footer class="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-7">
-            <app-boton
-              variante="secundario"
-              (click)="atras()"
-              [deshabilitado]="indicePaso() === 0"
-              testId="orden-atras"
-            >
-              Atrás
-            </app-boton>
+            <span class="hidden text-xs font-medium text-slate-400 sm:inline">
+              @if (pasoActual() === 'linea' && !pasoValido()) {
+                Selecciona una línea para continuar
+              }
+            </span>
 
-            @if (pasoActual() === 'resumen') {
+            <div class="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
               <app-boton
-                variante="primario"
-                tamano="grande"
-                (click)="crear()"
-                [cargando]="enviando()"
-                testId="crear-orden"
+                variante="secundario"
+                (click)="atras()"
+                [deshabilitado]="indicePaso() === 0"
+                testId="orden-atras"
               >
-                Crear orden
+                ← Atrás
               </app-boton>
-            } @else {
-              <app-boton
-                variante="primario"
-                tamano="grande"
-                (click)="continuar()"
-                [deshabilitado]="!pasoValido()"
-                testId="continuar-orden"
-              >
-                Continuar
-              </app-boton>
-            }
+
+              @if (pasoActual() === 'resumen') {
+                <app-boton
+                  variante="primario"
+                  tamano="grande"
+                  (click)="crear()"
+                  [cargando]="enviando()"
+                  testId="crear-orden"
+                >
+                  Crear orden
+                </app-boton>
+              } @else {
+                <app-boton
+                  variante="primario"
+                  tamano="grande"
+                  (click)="continuar()"
+                  [deshabilitado]="!pasoValido()"
+                  testId="continuar-orden"
+                >
+                  Continuar →
+                </app-boton>
+              }
+            </div>
           </footer>
         </div>
       }
@@ -806,6 +867,10 @@ export class OrdenAsistentePage {
   );
   protected readonly progreso = computed(
     () => ((this.indicePaso() + 1) / this.totalPasos()) * 100,
+  );
+  protected readonly progresoRedondeado = computed(() => Math.round(this.progreso()));
+  protected readonly pasosRestantes = computed(
+    () => Math.max(0, this.totalPasos() - this.indicePaso() - 1),
   );
 
   // Textos de cada paso (etiqueta corta, título y subtítulo).
@@ -1217,6 +1282,65 @@ export class OrdenAsistentePage {
 
   protected textoUnidades(linea: Linea): string {
     return linea.unidades_orden.map((u) => this.nombreUnidad(u).toLowerCase()).join(' o ');
+  }
+
+  protected temaLinea(codigo: string): {
+    barra: string;
+    icono: string;
+    badge: string;
+    bordeActivo: string;
+  } {
+    switch (codigo.toLowerCase()) {
+      case 'papa':
+        return {
+          barra: 'bg-amber-700',
+          icono: 'bg-amber-100/70 text-amber-800',
+          badge: 'bg-amber-100/70 text-amber-800',
+          bordeActivo: 'border-amber-700 ring-amber-600/30',
+        };
+      case 'platano':
+        return {
+          barra: 'bg-emerald-700',
+          icono: 'bg-emerald-50 text-emerald-700',
+          badge: 'bg-emerald-50 text-emerald-700',
+          bordeActivo: 'border-emerald-700 ring-emerald-600/30',
+        };
+      case 'pellet':
+        return {
+          barra: 'bg-orange-700',
+          icono: 'bg-orange-100/70 text-orange-800',
+          badge: 'bg-orange-100/70 text-orange-800',
+          bordeActivo: 'border-orange-700 ring-orange-600/30',
+        };
+      case 'extruido':
+        return {
+          barra: 'bg-yellow-600',
+          icono: 'bg-yellow-100/70 text-yellow-800',
+          badge: 'bg-yellow-100/70 text-yellow-800',
+          bordeActivo: 'border-yellow-600 ring-yellow-500/30',
+        };
+      case 'trocillo':
+        return {
+          barra: 'bg-red-700',
+          icono: 'bg-rose-50 text-red-700',
+          badge: 'bg-rose-50 text-red-700',
+          bordeActivo: 'border-red-700 ring-red-600/30',
+        };
+      case 'nachos':
+        return {
+          barra: 'bg-amber-600',
+          icono: 'bg-orange-50 text-amber-700',
+          badge: 'bg-orange-50 text-amber-700',
+          bordeActivo: 'border-amber-600 ring-amber-500/30',
+        };
+      default:
+        return {
+          barra: 'bg-marca-700',
+          icono: 'bg-marca-50 text-marca-700',
+          badge: 'bg-marca-50 text-marca-700',
+          bordeActivo: 'border-marca-700 ring-marca-600/30',
+        };
+    }
   }
 
   protected nombreUnidad(unidad: UnidadSolicitada): string {
