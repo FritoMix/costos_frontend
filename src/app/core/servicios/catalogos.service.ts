@@ -346,8 +346,8 @@ export class CatalogosService {
 
   private cacheMateriasPrimas$: Observable<MateriaPrima[]> | null = null;
 
-  listarMateriasPrimas(soloActivas = false): Observable<MateriaPrima[]> {
-    if (!soloActivas && this.cacheMateriasPrimas$) {
+  listarMateriasPrimas(soloActivas = false, forzarFresca = false): Observable<MateriaPrima[]> {
+    if (!soloActivas && !forzarFresca && this.cacheMateriasPrimas$) {
       return this.cacheMateriasPrimas$;
     }
     const peticion = this.http
@@ -363,15 +363,29 @@ export class CatalogosService {
   }
 
   crearMateriaPrima(datos: MateriaPrimaGuardar): Observable<MateriaPrima> {
-    return this.http.post<MateriaPrima>(`${this.base}/materias-primas`, datos);
+    return this.http.post<MateriaPrima>(`${this.base}/materias-primas`, datos).pipe(
+      tap(() => {
+        this.cacheMateriasPrimas$ = null;
+      }),
+    );
   }
 
   actualizarMateriaPrima(id: number, datos: MateriaPrimaGuardar): Observable<MateriaPrima> {
-    return this.http.put<MateriaPrima>(`${this.base}/materias-primas/${id}`, datos);
+    return this.http.put<MateriaPrima>(`${this.base}/materias-primas/${id}`, datos).pipe(
+      tap(() => {
+        this.cacheMateriasPrimas$ = null;
+        this.cacheCategorias$ = null;
+      }),
+    );
   }
 
   eliminarMateriaPrima(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/materias-primas/${id}`);
+    return this.http.delete<void>(`${this.base}/materias-primas/${id}`).pipe(
+      tap(() => {
+        this.cacheMateriasPrimas$ = null;
+        this.cacheCategorias$ = null;
+      }),
+    );
   }
 
   // --- Asignacion de materias primas a categorias (V36/V37) ---
@@ -380,19 +394,33 @@ export class CatalogosService {
     categoriaId: number,
     materiaPrimaId: number,
   ): Observable<void> {
-    return this.http.post<void>(
-      `${this.base}/categorias/${categoriaId}/materias-primas/${materiaPrimaId}`,
-      {},
-    );
+    return this.http
+      .post<void>(
+        `${this.base}/categorias/${categoriaId}/materias-primas/${materiaPrimaId}`,
+        {},
+      )
+      .pipe(
+        tap(() => {
+          this.cacheMateriasPrimas$ = null;
+          this.cacheCategorias$ = null;
+        }),
+      );
   }
 
   desasignarMateriaPrimaDeCategoria(
     categoriaId: number,
     materiaPrimaId: number,
   ): Observable<void> {
-    return this.http.delete<void>(
-      `${this.base}/categorias/${categoriaId}/materias-primas/${materiaPrimaId}`,
-    );
+    return this.http
+      .delete<void>(
+        `${this.base}/categorias/${categoriaId}/materias-primas/${materiaPrimaId}`,
+      )
+      .pipe(
+        tap(() => {
+          this.cacheMateriasPrimas$ = null;
+          this.cacheCategorias$ = null;
+        }),
+      );
   }
 
   // --- Líneas de producción y variedades (V21) ---
